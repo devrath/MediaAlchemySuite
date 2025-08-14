@@ -16,6 +16,7 @@
 * [`Track selection and concepts`](https://github.com/devrath/MediaAlchemySuite/wiki/Track-selection-and-concepts)
 * [`What is bitrate and bandwidth`](https://github.com/devrath/MediaAlchemySuite/wiki/What-is-bitrate-and-bandwidth)
 * [`What Latency vs Buffer`](https://github.com/devrath/MediaAlchemySuite/wiki/What-Latency-vs-Buffer)
+* [`Difference between stopping the player vs releasing the player`](https://github.com/devrath/MediaAlchemySuite/wiki/Difference-between-stopping-the-player-vs-releasing-the-player)
 
 # `Older to newer API transition`
 * [`Sample background playback`](https://github.com/devrath/MediaAlchemySuite/wiki/Sample-background-playback)
