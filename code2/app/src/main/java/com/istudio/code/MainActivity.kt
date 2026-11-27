@@ -4,9 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.AndroidExternalSurface
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,12 +25,34 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MediaPlayerTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                Surface {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        VideoSurface(
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16.0f/9.0f)
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun VideoSurface(
+    modifier: Modifier = Modifier
+) {
+    AndroidExternalSurface(
+        modifier = modifier
+    ) {
+
+        onSurface { surface, width, height ->
+            // Here the surface is ready: We tell exo-player that the surface is ready
+            surface.onDestroyed {
+                // Here the surface is destroyed:  We tell ExoPlayer that the surface is destroyed
             }
         }
     }
