@@ -27,11 +27,7 @@ class HlsDownloader(
         val rootBody = fetchText(playlistUrl)
 
         val mediaUrl = if (rootBody.contains("#EXT-X-STREAM-INF")) {
-            val variantLine = rootBody.lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() && !it.startsWith("#") }
-                .firstOrNull()
-                ?: throw IOException("Master playlist has no variant URI")
+            val variantLine = MasterVariantSelector.selectMediaPlaylistUri(rootBody)
             rootUrl.resolve(variantLine)?.toString()
                 ?: throw IOException("Cannot resolve variant URI: $variantLine")
         } else {

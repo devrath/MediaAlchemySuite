@@ -54,7 +54,7 @@ class HlsDownloaderTest {
     }
 
     @Test
-    fun download_masterPlaylist_picksFirstVariant() = runBlocking {
+    fun download_masterPlaylist_picksHighestBandwidthVariant() = runBlocking {
         val server = MockWebServer()
         server.enqueue(
             MockResponse().setBody(
@@ -87,9 +87,8 @@ class HlsDownloaderTest {
 
             assertEquals(1, result.segmentCount)
             assertEquals("SEG", File(outputDir, "000.ts").readText())
-            val recorded = server.takeRequest().path
-            assertEquals("/master.m3u8", recorded)
-            assertEquals("/variants/low.m3u8", server.takeRequest().path)
+            assertEquals("/master.m3u8", server.takeRequest().path)
+            assertEquals("/variants/high.m3u8", server.takeRequest().path)
             assertEquals("/variants/a.ts", server.takeRequest().path)
         } finally {
             server.shutdown()
