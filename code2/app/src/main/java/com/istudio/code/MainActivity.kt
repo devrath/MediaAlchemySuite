@@ -73,6 +73,7 @@ fun rememberExoPlayer(): ExoPlayer {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(streamUrl))
             prepare()
+            playWhenReady = true
         }
     }
 }
