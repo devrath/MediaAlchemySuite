@@ -2,6 +2,7 @@ package com.istudio.code.hls
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -39,7 +40,18 @@ class HlsDownloader(
 
         val mediaBody = if (mediaUrl == playlistUrl) rootBody else fetchText(mediaUrl)
         val mediaHttpUrl = mediaUrl.toHttpUrl()
-        val segmentUris = mediaBody.lineSequence()
+
+        var workingBody = mediaBody
+        val mapUri = extractMapUri(mediaBody)
+        if (mapUri != null) {
+            val absoluteMap = mediaHttpUrl.resolve(mapUri)?.toString()
+                ?: throw IOException("Cannot resolve EXT-X-MAP URI: $mapUri")
+            val initName = "init.${extensionOf(absoluteMap.toHttpUrl())}"
+            fetchToFile(absoluteMap, File(outputDir, initName))
+            workingBody = rewriteMapUri(workingBody, initName)
+        }
+
+        val segmentUris = workingBody.lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toList()
@@ -52,15 +64,15 @@ class HlsDownloader(
         segmentUris.forEachIndexed { index, uri ->
             val absolute = mediaHttpUrl.resolve(uri)?.toString()
                 ?: throw IOException("Cannot resolve segment URI: $uri")
-            val extension = uri.substringAfterLast('.', "ts").substringBefore('?')
-            val localName = "%03d.%s".format(index, extension.ifEmpty { "ts" })
+            val extension = extensionOf(absolute.toHttpUrl())
+            val localName = "%03d.%s".format(index, extension)
             val target = File(outputDir, localName)
             fetchToFile(absolute, target)
             localNames += localName
             onProgress(index + 1, segmentUris.size)
         }
 
-        val rewritten = PlaylistRewriter.rewrite(mediaBody, localNames)
+        val rewritten = PlaylistRewriter.rewrite(workingBody, localNames)
         val indexFile = File(outputDir, "index.m3u8")
         indexFile.writeText(rewritten)
 
@@ -85,6 +97,29 @@ class HlsDownloader(
             }
             val bytes = it.body?.bytes() ?: throw IOException("Empty body for $url")
             target.writeBytes(bytes)
+        }
+    }
+
+    companion object {
+        private val MAP_URI_REGEX = Regex("""#EXT-X-MAP:.*URI="([^"]+)"""")
+
+        fun extractMapUri(playlistBody: String): String? =
+            MAP_URI_REGEX.find(playlistBody)?.groupValues?.get(1)
+
+        fun rewriteMapUri(playlistBody: String, localInitName: String): String =
+            playlistBody.lineSequence().joinToString("\n") { line ->
+                val match = MAP_URI_REGEX.find(line)
+                if (match != null) {
+                    line.replace(match.groupValues[1], localInitName)
+                } else {
+                    line
+                }
+            }
+
+        fun extensionOf(url: HttpUrl): String {
+            val last = url.pathSegments.lastOrNull { it.isNotEmpty() }.orEmpty()
+            val ext = last.substringAfterLast('.', missingDelimiterValue = "")
+            return ext.ifEmpty { "ts" }
         }
     }
 }

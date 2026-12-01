@@ -93,4 +93,41 @@ class HlsViewModelTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun download_failure_preservesExistingLocalCopy() = runTest(dispatcher) {
+        val localDir = tempFolder.newFolder("hls-keep")
+        File(localDir, "index.m3u8").writeText("#EXTM3U\n#EXT-X-ENDLIST\n")
+        File(localDir, "000.ts").writeText("OLD")
+
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(500))
+        server.start()
+
+        try {
+            val vm = HlsViewModel(localDir = localDir, downloader = HlsDownloader())
+            vm.updateUrl(server.url("/bad.m3u8").toString())
+            vm.download()
+            withTimeout(10_000) {
+                while (vm.uiState.value.isDownloading) {
+                    delay(20)
+                }
+            }
+
+            assertTrue(File(localDir, "index.m3u8").exists())
+            assertEquals("OLD", File(localDir, "000.ts").readText())
+            assertTrue(vm.uiState.value.hasLocalCopy)
+            assertTrue(vm.uiState.value.status.startsWith("Download failed"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun reportPlaybackError_updatesStatus() = runTest(dispatcher) {
+        val vm = HlsViewModel(localDir = tempFolder.newFolder("hls-err"))
+        vm.reportPlaybackError("Source error")
+        assertEquals("Playback error: Source error", vm.uiState.value.status)
+        assertNull(vm.uiState.value.playSource)
+    }
 }

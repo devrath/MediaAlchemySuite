@@ -45,7 +45,7 @@ class HlsViewModel(
             return
         }
         _uiState.update {
-            it.copy(status = "Playing remote…", playSource = PlaySource.Remote)
+            it.copy(url = url, status = "Playing remote…", playSource = PlaySource.Remote)
         }
     }
 
@@ -80,17 +80,30 @@ class HlsViewModel(
 
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isDownloading = true, status = "Downloading…", playSource = null)
+                it.copy(
+                    url = url,
+                    isDownloading = true,
+                    status = "Downloading…",
+                    playSource = null,
+                )
             }
+            val stagingDir = File(localDir.parentFile ?: localDir, "${localDir.name}.staging")
             try {
-                if (localDir.exists()) {
-                    localDir.deleteRecursively()
+                if (stagingDir.exists()) {
+                    stagingDir.deleteRecursively()
                 }
-                localDir.mkdirs()
-                val result = downloader.download(url, localDir) { downloaded, total ->
+                stagingDir.mkdirs()
+                val result = downloader.download(url, stagingDir) { downloaded, total ->
                     _uiState.update {
                         it.copy(status = "Downloading $downloaded/$total…")
                     }
+                }
+                if (localDir.exists()) {
+                    localDir.deleteRecursively()
+                }
+                if (!stagingDir.renameTo(localDir)) {
+                    stagingDir.copyRecursively(localDir, overwrite = true)
+                    stagingDir.deleteRecursively()
                 }
                 _uiState.update {
                     it.copy(
@@ -100,6 +113,7 @@ class HlsViewModel(
                     )
                 }
             } catch (e: Exception) {
+                stagingDir.deleteRecursively()
                 _uiState.update {
                     it.copy(
                         isDownloading = false,
@@ -114,6 +128,12 @@ class HlsViewModel(
     @Suppress("UNUSED_PARAMETER")
     fun onPlayerReady(player: ExoPlayer) {
         // Player is owned by the Compose screen; hook reserved for future controls.
+    }
+
+    fun reportPlaybackError(message: String) {
+        _uiState.update {
+            it.copy(status = "Playback error: $message", playSource = null)
+        }
     }
 
     fun clearPlayRequest() {
